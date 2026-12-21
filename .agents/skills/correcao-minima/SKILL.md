@@ -1,3 +1,9 @@
+---
+name: correcao-minima
+description: "Use quando pedirem corrigir um bug ou problema pontual com a menor mudança segura. Não use para feature nova, refatoração ampla nem auditoria sem correção."
+model: opus
+---
+
 # Skill: correcao-minima
 
 **Ativação:** `/correcao-minima`

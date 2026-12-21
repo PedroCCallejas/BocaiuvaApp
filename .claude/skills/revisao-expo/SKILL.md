@@ -1,3 +1,9 @@
+---
+name: revisao-expo
+description: "Use quando a dúvida ou o risco envolver Expo, Expo Router, build web ou configuração do app. Não use para permissão de dados/RLS nem para Firebase Auth."
+model: opus
+---
+
 # Skill: revisao-expo
 
 **Ativação:** `/revisao-expo`

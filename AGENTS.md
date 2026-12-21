@@ -18,7 +18,11 @@ elas estão.
    perigosas. Outros agentes também podem ler: o conteúdo é factual, só o
    endereçamento é específico.
 
-3. **A specification ativa**, quando houver — `specs/<###-nome-da-feature>/`
+3. **[`state/STATE.md`](state/STATE.md)** — estado atual do projeto: onde parou,
+   pendências e próximo passo. Decisões em `state/decisions.md`, links em
+   `state/links.md`. Atualize o STATE ao fechar uma frente de trabalho.
+
+4. **A specification ativa**, quando houver — `specs/<###-nome-da-feature>/`
    (`spec.md`, `plan.md`, `tasks.md`), criada pelo fluxo Spec Kit. A spec define
    o TO-BE; o código define o AS-IS. São fontes distintas e não se substituem
    (Constitution II).

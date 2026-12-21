@@ -1,3 +1,9 @@
+---
+name: revisao-antes-commit
+description: "Use antes de commit ou PR, quando pedirem revisar o diff atual. Não use para auditoria completa do projeto nem para alterar arquivos."
+model: opus
+---
+
 # Skill: revisao-antes-commit
 
 **Ativação:** `/revisao-antes-commit`

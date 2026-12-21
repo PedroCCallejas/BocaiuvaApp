@@ -1,3 +1,9 @@
+---
+name: deploy-vercel
+description: "Use quando falarem em deploy, publicar ou subir o app na Vercel, para preparar e revisar antes. Não use para fazer deploy sem aprovação humana explícita nem para build local comum."
+model: opus
+---
+
 # Skill: deploy-vercel
 
 **Ativação:** `/deploy-vercel`

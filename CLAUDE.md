@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # Professô FC — guia do Claude
 
 Responda sempre em **português do Brasil**.
@@ -6,6 +8,9 @@ Responda sempre em **português do Brasil**.
 Ela define princípios, fluxo de trabalho, portões de qualidade e o formato da
 resposta final — e prevalece sobre este arquivo. O que está aqui é o mapa
 operacional: onde as coisas ficam e o que morde.
+
+Estado atual, pendências e próximo passo: [`state/STATE.md`](state/STATE.md)
+(decisões em `state/decisions.md`, links em `state/links.md`).
 
 ## Onde os dados vivem
 

@@ -36,7 +36,7 @@ Function `enviar-push`), não `expo-notifications`.
 |---|---|
 | Quem decide acesso, mapa de domínio, ordem das camadas, fatias | [`docs/arquitetura-dados.md`](docs/arquitetura-dados.md) |
 | Arquitetura, privacidade de mídia, Storage, procedimento de release | [`README.md`](README.md) |
-| Schema vivo do banco | `supabase/migrations/` (27 arquivos, ordem cronológica) |
+| Schema vivo do banco | `supabase/migrations/` (32 arquivos, ordem cronológica) |
 | Permissões | RLS e helpers `app.*` nas migrations — não no cliente ([autoridade](docs/arquitetura-dados.md)) |
 | Regras de domínio | `src/lib/` (limites, cálculo, elegibilidade) |
 | Telas e rotas | `src/app/` (Expo Router; `.native.tsx` vence no mobile) |
@@ -61,7 +61,7 @@ Ausência de dado é indistinguível de ausência de acesso. Quando algo aparece
 
 ```bash
 npm run typecheck    # tsc --noEmit
-npm run test         # 614 testes; runner próprio em tests/run-tests.ts
+npm run test         # 655 testes; runner próprio em tests/run-tests.ts
 npm run build:web    # expo export --platform web — antes de deploy
 ```
 
@@ -73,9 +73,9 @@ falhar, o alvo é a invariante, não o teste.
 
 O CI (`.github/workflows/ci.yml`) roda typecheck, test, build:web e
 `npm run audit:security` em PR e push na main. Esse gate executa
-`npm audit --omit=dev --audit-level=high` e admite apenas as duas exceções
-temporárias aprovadas em `security/audit-exceptions.json`; consulte
-`docs/diagnostico-ci-auditoria-2026-10-13.md` para validade e riscos restantes.
+`npm audit --omit=dev --audit-level=high` e só admite exceção aprovada, exata e
+vigente em `security/audit-exceptions.json` (hoje vazio); consulte
+`docs/diagnostico-ci-auditoria-2026-10-13.md` para histórico e riscos restantes.
 
 Os testes SQL em `supabase/tests/` rodam com `npm run test:postgres` e no job
 `validar_postgres` do CI. O runner exige Docker e reconstrói as migrations em

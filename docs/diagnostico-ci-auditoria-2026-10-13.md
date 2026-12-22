@@ -11,6 +11,15 @@ remoto continua sem nova execução. Resultado da publicação em
 [`design-system/publicacao-2026-10-14.md`](design-system/publicacao-2026-10-14.md).
 As afirmações abaixo de ausência de deploy pertencem à entrega de 13/10.
 
+Atualização de 21/12/2026: o CI do PR #5 falhou em 18/11 por um alerta do
+`picomatch` (GHSA-fc5q-39xc-vjpf), retirado pelo GitHub no mesmo dia. As duas
+exceções vencidas em 12/11 não eram a causa: já não eram usadas na execução
+verde de 10/11 e foram removidas. Alertas posteriores em `cross-spawn`,
+`websocket-driver` e `ws` foram corrigidos por atualização compatível do
+lockfile. `plist` recebeu override para `5.0.1`, porque `simple-plist` ainda
+pede `^3.0.5`; ele só é usado na configuração nativa do Expo, e build nativo
+não foi testado. Restam 3 alertas moderados, sem altos ou críticos.
+
 ## Resultado da implementação autorizada
 
 - Lockfile atualizado com correções transitivas compatíveis, sem `--force`.

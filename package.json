@@ -67,6 +67,7 @@
   },
   "private": true,
   "overrides": {
-    "@grpc/grpc-js": "1.14.6"
+    "@grpc/grpc-js": "1.14.6",
+    "plist": "5.0.1"
   }
 }

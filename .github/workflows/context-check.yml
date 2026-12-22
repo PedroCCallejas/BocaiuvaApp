@@ -1,0 +1,47 @@
+name: Contexto dos agentes
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  context-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar AGENTS, CLAUDE, state e skills
+        shell: bash
+        run: |
+          falhas=0
+          erro() { echo "::error::$1"; falhas=1; }
+
+          if [ ! -f AGENTS.md ]; then
+            erro "AGENTS.md ausente."
+          elif [ "$(wc -l < AGENTS.md)" -gt 150 ]; then
+            erro "AGENTS.md passou de 150 linhas."
+          fi
+
+          grep -qE '^@AGENTS\.md[[:space:]]*$' CLAUDE.md 2>/dev/null \
+            || erro "CLAUDE.md nao importa @AGENTS.md."
+
+          for arquivo in state/STATE.md state/decisions.md state/links.md; do
+            [ -s "$arquivo" ] || erro "$arquivo ausente ou vazio."
+          done
+
+          for skill in .agents/skills/*/SKILL.md .claude/skills/*/SKILL.md; do
+            [ -f "$skill" ] || continue
+            awk '{ sub(/\r$/, "") }
+                 NR == 1 { if ($0 != "---") exit; next }
+                 $0 == "---" { exit }
+                 /^description:[[:space:]]*[^[:space:]]/ { ok = 1 }
+                 END { exit !ok }' "$skill" \
+              || erro "$skill sem description no frontmatter."
+          done
+
+          [ "$falhas" -eq 0 ] && echo "Contexto valido."
+          exit "$falhas"

@@ -25,6 +25,10 @@ import {
   criarErroDoRepositorio,
   traduzirErroDoPostgres,
 } from '@/services/repository/supabase/erros';
+import type {
+  LinkMemberToPlayerInput,
+  UnlinkedTeamMember,
+} from '@/services/repository/types';
 import type { Player, Season, Team, TeamMember, User } from '@/types/domain';
 
 function cliente() {
@@ -405,9 +409,22 @@ export async function reativarJogador(playerId: string): Promise<Player> {
   return await atualizarJogador(playerId, { status: 'active', deleted_at: null });
 }
 
-/** Desfaz o vínculo com a conta, sem apagar a ficha. */
+/**
+ * Desfaz o vínculo com a conta, sem apagar a ficha.
+ *
+ * Passa pela RPC porque o vínculo mora em dois lugares: limpar só a ficha
+ * deixava `team_members.player_id` apontando para ela.
+ */
 export async function desvincularConta(playerId: string): Promise<Player> {
-  return await atualizarJogador(playerId, { linked_user_id: null, linked_email: null });
+  const { data, error } = await cliente().rpc('desvincular_conta_do_jogador', {
+    p_player_id: playerId,
+  });
+
+  if (error) {
+    throw traduzirErroDoPostgres(error, 'Não foi possível desvincular a conta agora.');
+  }
+
+  return paraJogador(data as Record<string, unknown>);
 }
 
 /**
@@ -484,6 +501,51 @@ export async function entrarComCodigo(inviteCode: string): Promise<{
   const vinculo = paraVinculo(data as Record<string, unknown>);
 
   return { vinculo, jaEraMembro: idsAntes.has(vinculo.id) };
+}
+
+/** Grava o vínculo que o e-mail reservado já garante à própria conta. */
+export async function confirmarMeuVinculo(teamId: string): Promise<void> {
+  const { error } = await cliente().rpc('confirmar_meu_vinculo', { p_team_id: teamId });
+
+  if (error) {
+    throw traduzirErroDoPostgres(error, 'Não foi possível confirmar seu vínculo agora.');
+  }
+}
+
+export async function listarMembrosSemFicha(teamId: string): Promise<UnlinkedTeamMember[]> {
+  const { data, error } = await cliente().rpc('listar_membros_sem_ficha', {
+    p_team_id: teamId,
+  });
+
+  if (error) {
+    throw traduzirErroDoPostgres(error, 'Não foi possível ver quem está sem ficha agora.');
+  }
+
+  return ((data ?? []) as Record<string, unknown>[]).map((linha) => ({
+    userId: String(linha.user_id ?? ''),
+    displayName: textoOuNulo(linha.display_name) ?? 'Pessoa sem nome',
+    joinedAt: String(linha.joined_at ?? ''),
+  }));
+}
+
+export async function vincularMembroAoJogador(input: LinkMemberToPlayerInput): Promise<void> {
+  const { error } = await cliente().rpc('vincular_membro_ao_jogador', {
+    p_team_id: input.teamId,
+    p_user_id: input.userId,
+    p_player_id: input.playerId,
+  });
+
+  if (error?.code === '23505') {
+    throw criarErroDoRepositorio(
+      'Essa pessoa ou esse jogador já tem vínculo. Atualize o elenco e confira.',
+      'already-exists',
+      error.message,
+    );
+  }
+
+  if (error) {
+    throw traduzirErroDoPostgres(error, 'Não foi possível ligar a conta ao jogador agora.');
+  }
 }
 
 // ── Time ───────────────────────────────────────────────────────────────────

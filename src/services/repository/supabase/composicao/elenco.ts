@@ -8,6 +8,7 @@
  * Em troca, apaga quatro rotinas de reparo do índice espelhado do Firestore.
  */
 
+import { JOINED_WITHOUT_PLAYER_MESSAGE, shouldConfirmPlayerLink } from '@/lib/player-linking';
 import { createDefaultTeamRatingCriteria } from '@/lib/rating-criteria';
 import { canonicalizeStorageUrl } from '@/lib/storage-reference';
 import { criarCriteriosPadrao } from '@/services/repository/supabase/avaliacoes';
@@ -20,6 +21,8 @@ import {
   buscarContextoDaSessao,
   buscarJogadores,
   buscarTemporadas,
+  type ContextoDaSessao,
+  confirmarMeuVinculo,
   CONTEXTO_VAZIO,
   criarJogador,
   criarTime,
@@ -29,15 +32,41 @@ import {
   entrarComCodigo,
   gerarNovoCodigoDeConvite,
   inativarJogador,
+  listarMembrosSemFicha,
   reativarJogador,
+  vincularMembroAoJogador,
 } from '@/services/repository/supabase/elenco';
 import { criarErroDoRepositorio } from '@/services/repository/supabase/erros';
-import { criarFatia } from '@/services/repository/supabase/fatias';
+import { criarFatia, invalidarCacheDasFatias } from '@/services/repository/supabase/fatias';
 import type { AppRepository } from '@/services/repository/types';
+import type { Player } from '@/types/domain';
 import {
   TEAM_STORAGE_CLEANUP_WARNING_CODE,
   TEAM_STORAGE_CLEANUP_WARNING_MESSAGE,
 } from '@/lib/team-deletion';
+
+/**
+ * O admin reservou o e-mail depois da entrada: grava o vínculo sem pedir o
+ * código de novo. Não bloqueia a leitura — a RLS já reconhece a pessoa pelo
+ * e-mail, e a gravação volta pelo realtime.
+ */
+function confirmarVinculoPendente(
+  contexto: ContextoDaSessao,
+  teamId: string,
+  players: Player[],
+) {
+  const user = contexto.user;
+  const membership = contexto.teamMembers.find(
+    (item) => item.teamId === teamId && item.userId === user?.id && item.status === 'active',
+  );
+
+  if (!user || !membership) return;
+  if (!shouldConfirmPlayerLink({ teamPlayers: players, user, membership, teamId })) return;
+
+  void confirmarMeuVinculo(teamId).catch((error) => {
+    if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn('[vinculo] confirmacao pendente', error);
+  });
+}
 
 /**
  * Contexto e elenco na mesma fatia.
@@ -56,7 +85,10 @@ export const fatiaDoElenco = criarFatia({
       ...contexto,
       ...(ativo
         ? await Promise.all([buscarJogadores(ativo), buscarTemporadas(ativo)]).then(
-            ([players, seasons]) => ({ players, seasons }),
+            ([players, seasons]) => {
+              confirmarVinculoPendente(contexto, ativo, players);
+              return { players, seasons };
+            },
           )
         : { players: [], seasons: [] }),
     };
@@ -130,6 +162,7 @@ export function comElenco(base: AppRepository): AppRepository {
 
     async createTeam(input) {
       const time = await criarTime(input);
+      invalidarCacheDasFatias();
 
       // Os critérios padrão entram aqui, depois da RPC, porque agora o vínculo
       // de admin já existe e a policy `rating_criteria_write` deixa inserir.
@@ -152,6 +185,7 @@ export function comElenco(base: AppRepository): AppRepository {
 
     async deleteTeamPermanently(teamId) {
       const result = await apagarTimeDeVez(teamId);
+      invalidarCacheDasFatias();
 
       if (result.storageCleanupWarning) {
         const warning = new Error(TEAM_STORAGE_CLEANUP_WARNING_MESSAGE) as Error & {
@@ -215,6 +249,15 @@ export function comElenco(base: AppRepository): AppRepository {
       return jogador;
     },
 
+    async listUnlinkedMembers(teamId) {
+      return await listarMembrosSemFicha(teamId);
+    },
+
+    async linkMemberToPlayer(input) {
+      await vincularMembroAoJogador(input);
+      await fatiaDoElenco.recarregar();
+    },
+
     async removePlayer(playerId) {
       // Inativa, não apaga: o histórico de jogos e estatísticas continua de pé,
       // e o ranking não perde os jogos em que a pessoa participou.
@@ -236,10 +279,9 @@ export function comElenco(base: AppRepository): AppRepository {
 
     async setActiveTeam(teamId) {
       const usuario = await definirTimeAtivo(teamId);
+      invalidarCacheDasFatias();
 
-      // Trocar de time muda tudo que a tela mostra: o elenco é de outro time,
-      // e as demais fatias precisam ser relidas junto.
-      await fatiaDoElenco.recarregar();
+      // O store pede um snapshot completo antes de abrir o novo time.
       return usuario;
     },
 
@@ -249,6 +291,7 @@ export function comElenco(base: AppRepository): AppRepository {
       // Vale tambem para quem esta reativando um vinculo antigo. Condicionar
       // esta troca a um membro novo deixava o retorno preso no time anterior.
       await definirTimeAtivo(vinculo.teamId);
+      invalidarCacheDasFatias();
 
       const contexto = await fatiaDoElenco.recarregar();
       const team = contexto.teams.find((item) => item.id === vinculo.teamId);
@@ -269,7 +312,7 @@ export function comElenco(base: AppRepository): AppRepository {
           source: vinculo.playerId ? ('membership-player-id' as const) : null,
           message: vinculo.playerId
             ? 'Você entrou no time e seu perfil de jogador está pronto.'
-            : 'Você entrou no time, mas ainda não existe jogador vinculado à sua conta. Peça ao admin para conferir o e-mail da sua ficha.',
+            : JOINED_WITHOUT_PLAYER_MESSAGE,
           suggestions: [],
         },
       };

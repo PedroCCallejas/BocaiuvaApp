@@ -159,8 +159,8 @@ export default function ProfileScreen() {
           />
         ) : team ? (
           <Text style={[styles.note, { color: theme.colors.textMuted }]}>
-            Voce esta no time, mas ainda nao possui um jogador vinculado ao seu usuario.
-            Peca para um administrador revisar o vinculo correto.
+            Você já faz parte do time. Falta só o administrador ligar sua conta ao seu cadastro de
+            jogador, na tela Elenco. Não é preciso confirmar e-mail nem digitar o código de novo.
           </Text>
         ) : null}
         <CartaoDeAvisos userId={currentUserId} />

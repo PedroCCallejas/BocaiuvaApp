@@ -326,8 +326,7 @@ export function buildJoinTeamPlayerLinkResolution(input: {
     status: 'unresolved' as const,
     playerId: null,
     source: null,
-    message:
-      'Você entrou no time, mas ainda não existe jogador vinculado à sua conta. Peça ao admin para vincular seu perfil antes de editar dados como jogador.',
+    message: JOINED_WITHOUT_PLAYER_MESSAGE,
     suggestions: [],
   } satisfies JoinTeamPlayerLinkResolution;
 }
@@ -487,6 +486,33 @@ export function resolvePlayerForUserWithDiagnostics<TPlayer extends LinkablePlay
     candidates: conflictingLinkedEmailCandidates,
   };
 }
+
+/**
+ * O app já reconhece a ficha pelo e-mail, mas o banco ainda não gravou o
+ * vínculo. Verdadeiro só quando a própria conta pode confirmá-lo.
+ */
+export function shouldConfirmPlayerLink(input: {
+  teamPlayers: LinkablePlayer[];
+  user: Pick<User, 'id' | 'email'>;
+  membership: MembershipLike;
+  teamId: string;
+}) {
+  const player = resolvePlayerForUserWithDiagnostics(input).player;
+
+  if (!player) {
+    return false;
+  }
+
+  if (player.linkedUserId) {
+    return player.linkedUserId === input.user.id && !input.membership.playerId;
+  }
+
+  const email = normalizeEmail(input.user.email);
+  return email !== '' && normalizeEmail(player.linkedEmail) === email;
+}
+
+export const JOINED_WITHOUT_PLAYER_MESSAGE =
+  'Você entrou no time. Falta só o administrador ligar sua conta ao seu cadastro de jogador: seu nome já aparece para ele na tela Elenco. Você não precisa confirmar e-mail nem digitar o código de novo.';
 
 export function resolvePlayerForUser<TPlayer extends LinkablePlayer>(input: {
   teamPlayers: TPlayer[];

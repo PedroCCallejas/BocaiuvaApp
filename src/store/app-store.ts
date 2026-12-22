@@ -15,6 +15,7 @@ import {
 import { TEAM_ACCESS_PERMISSION_MESSAGE } from '@/constants/access-notices';
 import { isTeamStorageCleanupWarning } from '@/lib/team-deletion';
 import { repository } from '@/services/repository';
+import { invalidarCacheDasFatias } from '@/services/repository/supabase/fatias';
 import { emptySnapshot } from '@/services/repository/types';
 import type {
   AppSnapshot,
@@ -29,11 +30,13 @@ import type {
   GoogleLoginInput,
   MatchFieldCostInput,
   RegisterFinishedMatchInput,
+  LinkMemberToPlayerInput,
   LoginInput,
   RegisterInput,
   SaveLineupInput,
   SubmitMvpVoteInput,
   SubmitPlayerRatingInput,
+  UnlinkedTeamMember,
   UpdateMatchInput,
   UpdateMatchMetadataInput,
   UpdateMatchFieldPaymentInput,
@@ -54,6 +57,7 @@ import type {
 } from '@/types/match-import';
 import type {
   AttendanceRecord,
+  MatchPosterSettings,
   AttendanceStatus,
   PublicTeamProfile,
   PublicTeamSummary,
@@ -119,10 +123,13 @@ export interface AppState {
   createPlayer: (input: CreatePlayerInput) => Promise<string>;
   updatePlayer: (playerId: string, input: UpdatePlayerInput) => Promise<void>;
   unlinkPlayerAccount: (playerId: string) => Promise<void>;
+  listUnlinkedMembers: (teamId: string) => Promise<UnlinkedTeamMember[]>;
+  linkMemberToPlayer: (input: LinkMemberToPlayerInput) => Promise<void>;
   removePlayer: (playerId: string) => Promise<void>;
   deletePlayerPermanently: (playerId: string) => Promise<void>;
   reactivatePlayer: (playerId: string) => Promise<void>;
   createMatch: (input: CreateMatchInput) => Promise<string>;
+  saveMatchPosterSettings: (matchId: string, settings: MatchPosterSettings | null) => Promise<void>;
   updateMatch: (matchId: string, input: UpdateMatchInput) => Promise<void>;
   updateMatchMetadata: (matchId: string, input: UpdateMatchMetadataInput) => Promise<void>;
   updateMatchFieldPayment: (
@@ -214,6 +221,7 @@ function applySnapshot(
 }
 
 function resetSnapshot(set: StoreSet) {
+  invalidarCacheDasFatias();
   lastSnapshotKey = buildSnapshotKey(emptySnapshot);
   set({
     snapshot: emptySnapshot,
@@ -310,6 +318,7 @@ async function refreshSnapshot(
 
   try {
     const snapshot = await repository.getSnapshot();
+    if (resolveCurrentUserId(authService.getCurrentUser()) !== currentUserId) return;
     applySnapshot(set, get, snapshot, currentUserId);
   } catch (error) {
     if (recoverFromPermissionDenied(set, get, sessionUser, error, 'refresh')) {
@@ -613,7 +622,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
 
     const team = await repository.createTeam(input, userId);
-    await refreshCurrentSession(set, get);
+    await refreshCurrentSession(set, get, { showRefreshing: true });
     return team;
   },
 
@@ -641,11 +650,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     try {
       await repository.deleteTeamPermanently(teamId, userId);
-      await refreshCurrentSession(set, get);
+      await refreshCurrentSession(set, get, { showRefreshing: true });
       return { storageCleanupWarning: false };
     } catch (error) {
       if (isTeamStorageCleanupWarning(error)) {
-        await refreshCurrentSession(set, get);
+        await refreshCurrentSession(set, get, { showRefreshing: true });
         return { storageCleanupWarning: true };
       }
 
@@ -772,8 +781,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       throw new Error('Sessão expirada.');
     }
 
-    await repository.setActiveTeam(teamId, userId);
-    await refreshCurrentSession(set, get);
+    const usuario = await repository.setActiveTeam(teamId, userId);
+    if (get().currentUserId !== userId || resolveCurrentUserId(authService.getCurrentUser()) !== userId) return;
+    const anterior = get().snapshot;
+    applySnapshot(set, get, {
+      ...emptySnapshot,
+      users: [usuario],
+      teams: anterior.teams,
+      teamMembers: anterior.teamMembers,
+    }, userId);
+    await refreshCurrentSession(set, get, { showRefreshing: true });
   },
 
   async joinTeamWithInviteCode(inviteCode) {
@@ -783,7 +800,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
 
     const result = await repository.joinTeamWithInviteCode(inviteCode, userId);
-    await refreshCurrentSession(set, get);
+    await refreshCurrentSession(set, get, { showRefreshing: true });
     return {
       alreadyMember: result.alreadyMember,
       playerLink: result.playerLink,
@@ -841,6 +858,25 @@ export const useAppStore = create<AppState>((set, get) => ({
     await refreshCurrentSession(set, get);
   },
 
+  async listUnlinkedMembers(teamId) {
+    const userId = get().currentUserId;
+    if (!userId) {
+      throw new Error('Sessão expirada.');
+    }
+
+    return await repository.listUnlinkedMembers(teamId, userId);
+  },
+
+  async linkMemberToPlayer(input) {
+    const userId = get().currentUserId;
+    if (!userId) {
+      throw new Error('Sessão expirada.');
+    }
+
+    await repository.linkMemberToPlayer(input, userId);
+    await refreshCurrentSession(set, get);
+  },
+
   async deletePlayerPermanently(playerId) {
     const userId = get().currentUserId;
     if (!userId) {
@@ -880,6 +916,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     const match = await repository.createMatch(input, userId);
     await refreshCurrentSession(set, get);
     return match.id;
+  },
+
+  async saveMatchPosterSettings(matchId, settings) {
+    const userId = get().currentUserId;
+    if (!userId) throw new Error('Sessão expirada.');
+    await repository.saveMatchPosterSettings(matchId, settings, userId);
+    await refreshCurrentSession(set, get);
   },
 
   async updateMatch(matchId, input) {

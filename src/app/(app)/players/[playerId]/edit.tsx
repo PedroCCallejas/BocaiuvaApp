@@ -389,7 +389,7 @@ export default function EditPlayerScreen() {
             ? 'Você pode ajustar foto, apelido, bio, posições, pé dominante, camisa quando liberada e links públicos de vídeo. Os dados administrativos continuam sob controle de quem gerencia o elenco.'
             : editablePlayer.linkedUserId
               ? `Conta conectada: ${editablePlayer.linkedEmail ?? 'ativa'}`
-              : 'Se você preencher um e-mail, essa conta pode ser vinculada automaticamente quando o jogador entrar com o código do time.'
+              : 'Se você preencher um e-mail, a conta com esse e-mail é vinculada quando o jogador entrar com o código ou, se já estiver no time, quando abrir o app.'
         }
         defaults={{
           fullName: editablePlayer.fullName,

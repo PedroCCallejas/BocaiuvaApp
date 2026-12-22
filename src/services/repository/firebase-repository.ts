@@ -6771,6 +6771,18 @@ export const firebaseRepository: AppRepository = {
     }
   },
 
+  async listUnlinkedMembers() {
+    return [];
+  },
+
+  async linkMemberToPlayer(): Promise<void> {
+    throw createRepositoryError('O vínculo pelo elenco está disponível apenas no banco atual.', 'failed-precondition');
+  },
+
+  async saveMatchPosterSettings(): Promise<Match> {
+    throw createRepositoryError('Ajustes de arte estão disponíveis apenas no banco atual.', 'failed-precondition');
+  },
+
   async updateMatch(matchId: string, input: UpdateMatchInput, actorUserId: string) {
     try {
       const firestore = requireFirestore();

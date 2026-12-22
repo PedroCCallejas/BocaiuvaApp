@@ -20,6 +20,9 @@ Registro datado. Governança continua na Constitution
   2026-10-15 e CI `validar` vermelho no head do #5. Resolver decidindo o
   destino dos PRs #4/#5 — até lá, corrigir na branch errada não chega ao
   usuário.
+- **Vínculo de jogador** (2026-12-21): não criar ficha automática na entrada
+  pelo código (duplicaria jogador já cadastrado); quem gerencia o elenco liga a
+  conta. E-mail só vale como prova pelo JWT, nunca por `users.email`.
 - **Harness com state/** (2026-12-21): estado atual, decisões e links
   moram em `state/`; AGENTS.md é o ponto de entrada, CLAUDE.md importa o
   AGENTS e mantém o mapa operacional, Constitution não foi alterada.

@@ -19,7 +19,7 @@ Registro datado. Governança continua na Constitution
   roda temporariamente a branch draft do PR #5, com a `main` parada desde
   2026-10-15 e CI `validar` vermelho no head do #5. Resolver decidindo o
   destino dos PRs #4/#5 — até lá, corrigir na branch errada não chega ao
-  usuário.
+  usuário. **Resolvido** em 2026-12-21: Pedro autorizou o merge do PR #5.
 - **Vínculo de jogador** (2026-12-21): não criar ficha automática na entrada
   pelo código (duplicaria jogador já cadastrado); quem gerencia o elenco liga a
   conta. E-mail só vale como prova pelo JWT, nunca por `users.email`.

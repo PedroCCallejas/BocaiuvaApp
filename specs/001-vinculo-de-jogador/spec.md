@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Implementada localmente; migration ainda não aplicada em produção
+**Status**: Implementada; migration aplicada em produção em 2026-12-21
 
 **Input**: quem entra pelo código do time sem ficha prévia fica preso, com uma
 mensagem que sugere aprovação ou confirmação de e-mail que não existem.

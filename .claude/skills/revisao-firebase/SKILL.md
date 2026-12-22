@@ -1,3 +1,9 @@
+---
+name: revisao-firebase
+description: "Use quando o assunto for Firebase Auth ou o legado Firestore deste projeto. Não use para RLS, policies, RPC ou Storage do Supabase — isso é do agente access-guardian."
+model: opus
+---
+
 # Skill: revisao-firebase
 
 **Ativação:** `/revisao-firebase`

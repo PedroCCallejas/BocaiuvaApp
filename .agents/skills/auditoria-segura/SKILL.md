@@ -1,3 +1,9 @@
+---
+name: auditoria-segura
+description: "Use quando pedirem auditoria, revisão de riscos ou diagnóstico do projeto sem alterar arquivos. Não use para corrigir código nem para revisar diff antes de commit."
+model: opus
+---
+
 # Skill: auditoria-segura
 
 **Ativação:** `/auditoria-segura`

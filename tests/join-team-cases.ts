@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import {
+  JOINED_WITHOUT_PLAYER_MESSAGE,
+  shouldConfirmPlayerLink,
+} from '@/lib/player-linking';
+import {
   mockRepository,
   resetMockRepositoryState,
 } from '@/services/repository/mock-repository';
@@ -140,6 +144,104 @@ export const joinTeamTestCases: TestCase[] = [
 
       assert.equal(primeira.alreadyMember, false);
       assert.equal(segunda.alreadyMember, true);
+    },
+  },
+  {
+    name: 'quem entra sem ficha aparece para o admin e e ligado sem repetir o codigo',
+    async run() {
+      resetMockRepositoryState();
+
+      const pessoa = await mockRepository.register({
+        email: 'semficha@bocaiuva.app',
+        password: '123456',
+        displayName: 'Zuleica Xavante',
+      });
+      const admin = await mockRepository.login({ email: 'admin@bocaiuva.app', password: '123456' });
+      const team = (await mockRepository.getSnapshot()).teams[0]!;
+      const entrada = await mockRepository.joinTeamWithInviteCode(team.inviteCode, pessoa.id);
+      assert.equal(entrada.playerLink.status, 'unresolved');
+      assert.equal(entrada.playerLink.message, JOINED_WITHOUT_PLAYER_MESSAGE);
+
+      const player = await mockRepository.createPlayer(
+        {
+          teamId: team.id,
+          fullName: 'Zuleica Xavante',
+          nickname: 'Zu',
+          jerseyNumber: 78,
+          primaryPosition: 'midfielder',
+          secondaryPositions: [],
+          dominantFoot: 'right',
+          status: 'active',
+        },
+        admin.id,
+      );
+      const link = { teamId: team.id, userId: pessoa.id, playerId: player.id };
+
+      await assert.rejects(() => mockRepository.listUnlinkedMembers(team.id, pessoa.id));
+      await assert.rejects(() => mockRepository.linkMemberToPlayer(link, pessoa.id));
+
+      const antes = await mockRepository.listUnlinkedMembers(team.id, admin.id);
+      assert.equal(antes.some((item) => item.userId === pessoa.id), true);
+
+      await mockRepository.linkMemberToPlayer(link, admin.id);
+      const depois = await mockRepository.listUnlinkedMembers(team.id, admin.id);
+      assert.equal(depois.some((item) => item.userId === pessoa.id), false);
+      await assert.rejects(() => mockRepository.linkMemberToPlayer(link, admin.id));
+    },
+  },
+  {
+    name: 'mensagem de entrada sem ficha nao sugere aprovacao nem confirmacao de e-mail',
+    run() {
+      assert.match(JOINED_WITHOUT_PLAYER_MESSAGE, /não precisa confirmar e-mail/);
+      assert.match(JOINED_WITHOUT_PLAYER_MESSAGE, /nem digitar o código de novo/);
+      assert.doesNotMatch(JOINED_WITHOUT_PLAYER_MESSAGE, /conferir o e-mail/);
+    },
+  },
+  {
+    name: 'conta so confirma vinculo da ficha reservada para o proprio e-mail',
+    run() {
+      const user = { id: 'u1', email: 'Ana@Exemplo.com' };
+      const membership = {
+        teamId: 't1',
+        playerId: null as string | null,
+        roles: ['player' as const],
+        status: 'active' as const,
+      };
+      const ficha = {
+        id: 'p1',
+        teamId: 't1',
+        linkedUserId: null as string | null,
+        linkedEmail: 'ana@exemplo.com' as string | null,
+        status: 'active' as const,
+        deletedAt: null,
+      };
+      const confirma = (
+        player: Partial<typeof ficha> | null,
+        playerId: string | null = null,
+      ) =>
+        shouldConfirmPlayerLink({
+          teamId: 't1',
+          user,
+          membership: { ...membership, playerId },
+          teamPlayers: player ? [{ ...ficha, ...player }] : [],
+        });
+
+      assert.equal(confirma({}), true);
+      assert.equal(confirma({}, 'p1'), true, 'vinculo antigo sem linkedUserId');
+      assert.equal(confirma({ linkedUserId: 'u1' }), true);
+      assert.equal(confirma({ linkedUserId: 'u1' }, 'p1'), false, 'ja completo nao repete');
+      assert.equal(confirma({ linkedEmail: null }), false);
+      assert.equal(confirma({ linkedEmail: null }, 'p1'), false);
+      assert.equal(confirma({ linkedUserId: 'u2' }), false);
+      assert.equal(confirma(null), false);
+    },
+  },
+  {
+    name: 'desvincular passa pela RPC que limpa ficha e membership',
+    run() {
+      const source = fs.readFileSync('src/services/repository/supabase/elenco.ts', 'utf8');
+      assert.match(source, /rpc\('desvincular_conta_do_jogador'/);
+      assert.doesNotMatch(source, /linked_user_id: null, linked_email: null/);
     },
   },
   {

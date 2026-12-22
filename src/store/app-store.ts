@@ -30,11 +30,13 @@ import type {
   GoogleLoginInput,
   MatchFieldCostInput,
   RegisterFinishedMatchInput,
+  LinkMemberToPlayerInput,
   LoginInput,
   RegisterInput,
   SaveLineupInput,
   SubmitMvpVoteInput,
   SubmitPlayerRatingInput,
+  UnlinkedTeamMember,
   UpdateMatchInput,
   UpdateMatchMetadataInput,
   UpdateMatchFieldPaymentInput,
@@ -121,6 +123,8 @@ export interface AppState {
   createPlayer: (input: CreatePlayerInput) => Promise<string>;
   updatePlayer: (playerId: string, input: UpdatePlayerInput) => Promise<void>;
   unlinkPlayerAccount: (playerId: string) => Promise<void>;
+  listUnlinkedMembers: (teamId: string) => Promise<UnlinkedTeamMember[]>;
+  linkMemberToPlayer: (input: LinkMemberToPlayerInput) => Promise<void>;
   removePlayer: (playerId: string) => Promise<void>;
   deletePlayerPermanently: (playerId: string) => Promise<void>;
   reactivatePlayer: (playerId: string) => Promise<void>;
@@ -851,6 +855,25 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
 
     await repository.unlinkPlayerAccount(playerId, userId);
+    await refreshCurrentSession(set, get);
+  },
+
+  async listUnlinkedMembers(teamId) {
+    const userId = get().currentUserId;
+    if (!userId) {
+      throw new Error('Sessão expirada.');
+    }
+
+    return await repository.listUnlinkedMembers(teamId, userId);
+  },
+
+  async linkMemberToPlayer(input) {
+    const userId = get().currentUserId;
+    if (!userId) {
+      throw new Error('Sessão expirada.');
+    }
+
+    await repository.linkMemberToPlayer(input, userId);
     await refreshCurrentSession(set, get);
   },
 

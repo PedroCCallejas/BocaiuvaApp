@@ -66,7 +66,7 @@ export default function TeamInviteScreen() {
       <View style={styles.hero}>
         <Text style={[styles.title, { color: theme.colors.text }]}>Convidar jogadores</Text>
         <Text style={[styles.description, { color: theme.colors.textMuted }]}>
-          Compartilhe o código do time com o elenco. Se o e-mail do jogador já estiver reservado, a conta será vinculada automaticamente.
+          Compartilhe o código do time com o elenco. Se o e-mail do jogador já estiver reservado, a conta será vinculada automaticamente. Quem entrar sem ficha aparece na tela Elenco para você ligar ao jogador certo.
         </Text>
       </View>
 

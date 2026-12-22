@@ -115,6 +115,7 @@ import { createSeedDatabase } from '@/mocks/seed';
 import { emptySnapshot } from '@/services/repository/types';
 import type {
   AppRepository,
+  LinkMemberToPlayerInput,
   AppSnapshot,
   CreateExpenseInput,
   CreateExpenseCategoryInput,
@@ -2968,6 +2969,45 @@ export const mockRepository: AppRepository = {
     player.updatedAt = updatedPlayer.updatedAt;
 
     return clone(player);
+  },
+
+  async listUnlinkedMembers(teamId: string, actorUserId: string) {
+    requirePlayerManager(actorUserId, teamId);
+    const teamPlayers = findTeamPlayers(teamId);
+
+    return database.teamMembers
+      .filter(
+        (membership) =>
+          membership.teamId === teamId &&
+          membership.status === 'active' &&
+          membership.roles.includes('player') &&
+          !membership.playerId &&
+          !teamPlayers.some((player) => player.linkedUserId === membership.userId),
+      )
+      .map((membership) => ({
+        userId: membership.userId,
+        displayName: findUser(membership.userId).displayName,
+        joinedAt: membership.joinedAt,
+      }));
+  },
+
+  async linkMemberToPlayer(input: LinkMemberToPlayerInput, actorUserId: string) {
+    requirePlayerManager(actorUserId, input.teamId);
+    const player = findPlayer(input.playerId);
+    const membership = findMembershipByUserAndTeam(input.userId, input.teamId);
+
+    if (!membership || player.teamId !== input.teamId || !isPlayerAvailableForLinking(player)) {
+      throw new Error('Essa pessoa ou esse jogador não está mais disponível neste time.');
+    }
+
+    if (membership.playerId || (player.linkedUserId && player.linkedUserId !== input.userId)) {
+      throw new Error('Essa pessoa ou esse jogador já tem vínculo. Atualize o elenco e confira.');
+    }
+
+    validateLinkedUserAssignment(input.userId, input.teamId, player.id);
+    player.linkedUserId = input.userId;
+    player.updatedAt = nowIso();
+    syncLinkedUser(player);
   },
 
   async deletePlayerPermanently(playerId: string, actorUserId: string) {

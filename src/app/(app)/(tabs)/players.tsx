@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { PlayerCard } from '@/components/cards/PlayerCard';
 import { SyncStatusCard } from '@/components/cards/SyncStatusCard';
+import { UnlinkedMembersCard } from '@/components/cards/UnlinkedMembersCard';
 import { AppButton } from '@/components/ui/AppButton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Screen } from '@/components/ui/Screen';
@@ -145,6 +146,8 @@ export default function PlayersScreen() {
         message={syncMessage}
         onRefresh={() => void refreshData()}
       />
+
+      {canManagePlayers ? <UnlinkedMembersCard key={team.id} teamId={team.id} players={players} /> : null}
 
       <View
         style={[

@@ -254,6 +254,19 @@ export interface JoinTeamResult {
   playerLink: JoinTeamPlayerLinkResolution;
 }
 
+/** Quem entrou pelo código e ainda não tem ficha de jogador no time. */
+export interface UnlinkedTeamMember {
+  userId: string;
+  displayName: string;
+  joinedAt: string;
+}
+
+export interface LinkMemberToPlayerInput {
+  teamId: string;
+  userId: string;
+  playerId: string;
+}
+
 export interface SnapshotSubscriptionHandlers {
   onSnapshot: (snapshot: AppSnapshot) => void;
   onError?: (error: unknown) => void;
@@ -471,6 +484,8 @@ export interface AppRepository {
   createPlayer(input: CreatePlayerInput, actorUserId: string): Promise<Player>;
   updatePlayer(playerId: string, input: UpdatePlayerInput, actorUserId: string): Promise<Player>;
   unlinkPlayerAccount(playerId: string, actorUserId: string): Promise<Player>;
+  listUnlinkedMembers(teamId: string, actorUserId: string): Promise<UnlinkedTeamMember[]>;
+  linkMemberToPlayer(input: LinkMemberToPlayerInput, actorUserId: string): Promise<void>;
   removePlayer(playerId: string, actorUserId: string): Promise<Player>;
   /**
    * Apaga o cadastro de vez. Só para jogador sem histórico — quem já jogou

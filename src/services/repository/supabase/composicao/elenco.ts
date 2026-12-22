@@ -8,6 +8,7 @@
  * Em troca, apaga quatro rotinas de reparo do índice espelhado do Firestore.
  */
 
+import { JOINED_WITHOUT_PLAYER_MESSAGE, shouldConfirmPlayerLink } from '@/lib/player-linking';
 import { createDefaultTeamRatingCriteria } from '@/lib/rating-criteria';
 import { canonicalizeStorageUrl } from '@/lib/storage-reference';
 import { criarCriteriosPadrao } from '@/services/repository/supabase/avaliacoes';
@@ -20,6 +21,8 @@ import {
   buscarContextoDaSessao,
   buscarJogadores,
   buscarTemporadas,
+  type ContextoDaSessao,
+  confirmarMeuVinculo,
   CONTEXTO_VAZIO,
   criarJogador,
   criarTime,
@@ -29,15 +32,41 @@ import {
   entrarComCodigo,
   gerarNovoCodigoDeConvite,
   inativarJogador,
+  listarMembrosSemFicha,
   reativarJogador,
+  vincularMembroAoJogador,
 } from '@/services/repository/supabase/elenco';
 import { criarErroDoRepositorio } from '@/services/repository/supabase/erros';
 import { criarFatia, invalidarCacheDasFatias } from '@/services/repository/supabase/fatias';
 import type { AppRepository } from '@/services/repository/types';
+import type { Player } from '@/types/domain';
 import {
   TEAM_STORAGE_CLEANUP_WARNING_CODE,
   TEAM_STORAGE_CLEANUP_WARNING_MESSAGE,
 } from '@/lib/team-deletion';
+
+/**
+ * O admin reservou o e-mail depois da entrada: grava o vínculo sem pedir o
+ * código de novo. Não bloqueia a leitura — a RLS já reconhece a pessoa pelo
+ * e-mail, e a gravação volta pelo realtime.
+ */
+function confirmarVinculoPendente(
+  contexto: ContextoDaSessao,
+  teamId: string,
+  players: Player[],
+) {
+  const user = contexto.user;
+  const membership = contexto.teamMembers.find(
+    (item) => item.teamId === teamId && item.userId === user?.id && item.status === 'active',
+  );
+
+  if (!user || !membership) return;
+  if (!shouldConfirmPlayerLink({ teamPlayers: players, user, membership, teamId })) return;
+
+  void confirmarMeuVinculo(teamId).catch((error) => {
+    if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn('[vinculo] confirmacao pendente', error);
+  });
+}
 
 /**
  * Contexto e elenco na mesma fatia.
@@ -56,7 +85,10 @@ export const fatiaDoElenco = criarFatia({
       ...contexto,
       ...(ativo
         ? await Promise.all([buscarJogadores(ativo), buscarTemporadas(ativo)]).then(
-            ([players, seasons]) => ({ players, seasons }),
+            ([players, seasons]) => {
+              confirmarVinculoPendente(contexto, ativo, players);
+              return { players, seasons };
+            },
           )
         : { players: [], seasons: [] }),
     };
@@ -217,6 +249,15 @@ export function comElenco(base: AppRepository): AppRepository {
       return jogador;
     },
 
+    async listUnlinkedMembers(teamId) {
+      return await listarMembrosSemFicha(teamId);
+    },
+
+    async linkMemberToPlayer(input) {
+      await vincularMembroAoJogador(input);
+      await fatiaDoElenco.recarregar();
+    },
+
     async removePlayer(playerId) {
       // Inativa, não apaga: o histórico de jogos e estatísticas continua de pé,
       // e o ranking não perde os jogos em que a pessoa participou.
@@ -271,7 +312,7 @@ export function comElenco(base: AppRepository): AppRepository {
           source: vinculo.playerId ? ('membership-player-id' as const) : null,
           message: vinculo.playerId
             ? 'Você entrou no time e seu perfil de jogador está pronto.'
-            : 'Você entrou no time, mas ainda não existe jogador vinculado à sua conta. Peça ao admin para conferir o e-mail da sua ficha.',
+            : JOINED_WITHOUT_PLAYER_MESSAGE,
           suggestions: [],
         },
       };
